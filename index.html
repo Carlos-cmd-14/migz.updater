@@ -34,22 +34,21 @@
       </section>
 
       <section class="auth-panel panel" id="auth-panel" aria-labelledby="auth-title" hidden>
-        <h2 id="auth-title">Sign in</h2>
+        <h2 id="auth-title">Unlock the journal</h2>
         <p class="panel-copy">
-          Enter your email to get a sign-in link. Only our two accounts can use
-          this page.
+          Enter the password to open this page. Anyone with it can read and add
+          notes under either name.
         </p>
         <form id="auth-form">
-          <label for="email">Email address</label>
+          <label for="passphrase">Password</label>
           <div class="form-row">
-            <input id="email" name="email" type="email" autocomplete="email" required>
-            <button class="button button-primary" type="submit">Send me a link</button>
+            <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>
+            <button class="button button-primary" type="submit">Unlock journal</button>
           </div>
         </form>
         <p class="form-message" id="auth-status" role="status" aria-live="polite">
           Connecting to the journal...
         </p>
-        <button class="button button-quiet" id="sign-out-button" type="button" hidden>Sign out</button>
       </section>
 
       <section class="journal" id="journal" aria-labelledby="journal-title" hidden>
@@ -60,7 +59,16 @@
               Write whatever you feel like sharing. You can keep it short.
             </p>
           </div>
-          <button class="button button-quiet" id="journal-sign-out" type="button">Sign out</button>
+          <div class="journal-controls">
+            <label for="author-role">
+              Writing as
+              <select id="author-role" name="author-role">
+                <option value="owner">Me</option>
+                <option value="geia">Geia</option>
+              </select>
+            </label>
+            <button class="button button-quiet" id="journal-sign-out" type="button">Lock journal</button>
+          </div>
         </div>
 
         <form class="entry-form panel" id="entry-form">
@@ -76,7 +84,7 @@
             required
           ></textarea>
           <div class="entry-form-footer">
-            <span class="form-hint">Only you and I can read these notes.</span>
+            <span class="form-hint">Only people with the password can read these notes.</span>
             <button class="button button-primary" id="save-entry-button" type="submit">Save note</button>
           </div>
           <p class="form-message" id="entry-status" role="status" aria-live="polite"></p>
@@ -126,7 +134,7 @@
       <footer>
         <span>Take care, Geia.</span>
         <span class="footer-heart" aria-hidden="true">♡</span>
-        <span>No pressure to reply.</span>
+        <span>I love you always, in all ways.</span>
       </footer>
     </main>
   </body>

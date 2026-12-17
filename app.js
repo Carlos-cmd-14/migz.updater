@@ -1,10 +1,8 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./app-config.js";
 
 const authPanel = document.querySelector("#auth-panel");
 const authForm = document.querySelector("#auth-form");
 const authStatus = document.querySelector("#auth-status");
-const signOutButton = document.querySelector("#sign-out-button");
 const journal = document.querySelector("#journal");
 const journalSignOut = document.querySelector("#journal-sign-out");
 const entryForm = document.querySelector("#entry-form");
@@ -16,8 +14,7 @@ const myEntries = document.querySelector("#my-entries");
 const partnerEntries = document.querySelector("#partner-entries");
 const partnerEntryPanel = document.querySelector("#partner-entry-panel");
 const partnerEntryButton = document.querySelector("#toggle-partner-entries");
-const optionalSection = partnerEntryButton.closest(".optional-section");
-const entryPrivacyHint = document.querySelector(".form-hint");
+const authorRoleSelect = document.querySelector("#author-role");
 const journalTitle = document.querySelector("#journal-title");
 const myEntriesTitle = document.querySelector("#my-entries-title");
 const partnerEntriesTitle = document.querySelector("#partner-entries-title");
@@ -94,6 +91,37 @@ function renderEntries(container, entries, emptyMessage) {
   }
 }
 
+async function journalRequest(action, passphrase, data = {}) {
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/journal`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    },
+    body: JSON.stringify({ action, passphrase, ...data }),
+  });
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The journal service returned an invalid response.");
+  }
+
+  if (!response.ok) {
+    const error = new Error(
+      typeof result.error === "string"
+        ? result.error
+        : `The journal service returned ${response.status}.`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+
+  return result;
+}
+
 if (!configured) {
   authPanel.hidden = false;
   authForm.querySelectorAll("input, button").forEach((control) => {
@@ -105,95 +133,19 @@ if (!configured) {
     "error",
   );
 } else {
-  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  let activeSession = null;
-  let activeMember = null;
-  let members = [];
-  let sessionVersion = 0;
+  let activePassphrase = null;
+  let stateVersion = 0;
 
-  async function loadEntries(authorId) {
-    const { data, error } = await supabase
-      .from("daily_entries")
-      .select("id, author_id, entry_date, body, created_at")
-      .eq("author_id", authorId)
-      .order("entry_date", { ascending: false })
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      throw error;
-    }
-    return data;
+  async function loadEntries(authorRole, passphrase) {
+    const result = await journalRequest("list", passphrase, { authorRole });
+    return result.entries;
   }
 
-  async function loadJournal(session) {
-    const version = ++sessionVersion;
-    activeSession = session;
-    activeMember = null;
-    members = [];
-    saveEntryButton.disabled = false;
-    partnerEntryButton.disabled = false;
-    journal.hidden = true;
-    authPanel.hidden = false;
-    signOutButton.hidden = true;
-
-    if (!session) {
-      showMessage(authStatus, "Use one of our invited email accounts to sign in.");
-      return;
-    }
-
-    showMessage(authStatus, "Checking your access...");
-    signOutButton.hidden = false;
-
-    const { data, error } = await supabase
-      .from("journal_members")
-      .select("user_id, display_name, journal_role");
-
-    if (version !== sessionVersion) {
-      return;
-    }
-    if (error) {
-      showMessage(
-        authStatus,
-        `Couldn't check your access: ${error.message}`,
-        "error",
-      );
-      return;
-    }
-
-    members = data;
-    activeMember = members.find((member) => member.user_id === session.user.id);
-    if (!activeMember) {
-      showMessage(
-        authStatus,
-        "This email isn't on our list yet. Tell me and I'll add it, then sign in again.",
-        "error",
-      );
-      return;
-    }
-
-    const isOwner = activeMember.journal_role === "owner";
-    const hasOwner = members.some((member) => member.journal_role === "owner");
-    const hasGeia = members.some((member) => member.journal_role === "geia");
-    const ownerOnly = members.length === 1 && isOwner;
-    const sharedJournalReady =
-      members.length === 2 && hasOwner && hasGeia;
-
-    if (!ownerOnly && !sharedJournalReady) {
-      showMessage(
-        authStatus,
-        "I haven't finished setting up both accounts yet. Try again later.",
-        "error",
-      );
-      return;
-    }
-
-    const geiaName = members.find((member) => member.journal_role === "geia")?.display_name || "Geia";
+  function updateRoleCopy() {
+    const isOwner = authorRoleSelect.value === "owner";
+    const geiaName = "Geia";
     journalTitle.textContent = "How was your day?";
     myEntriesTitle.textContent = "Your days";
-    optionalSection.hidden = ownerOnly;
-    entryPrivacyHint.textContent = ownerOnly
-      ? "Only I can read these notes for now."
-      : "Only you and I can read these notes.";
     optionalTitle.textContent = isOwner
       ? `${geiaName}’s days`
       : "My days";
@@ -201,62 +153,109 @@ if (!configured) {
     partnerEntryButton.textContent = isOwner
       ? `Read ${possessive(geiaName)} days`
       : "Read my days";
+  }
 
-    entryDate.value = localDateString();
-    journal.hidden = false;
-    authPanel.hidden = true;
-    partnerEntryPanel.hidden = true;
-    partnerEntryButton.setAttribute("aria-expanded", "false");
-    showMessage(entryStatus, "");
+  async function openJournal(passphrase) {
+    const version = ++stateVersion;
+    const submitButton = authForm.querySelector('button[type="submit"]');
+    submitButton.disabled = true;
+    showMessage(authStatus, "Checking the password...");
 
     try {
-      const entries = await loadEntries(activeMember.user_id);
-      if (version !== sessionVersion) {
+      const entries = await loadEntries(authorRoleSelect.value, passphrase);
+      if (version !== stateVersion) {
         return;
       }
+
+      activePassphrase = passphrase;
+      updateRoleCopy();
+      entryDate.value = localDateString();
+      partnerEntryPanel.hidden = true;
+      partnerEntryButton.setAttribute("aria-expanded", "false");
       renderEntries(myEntries, entries, "No notes yet. You can add one whenever you want.");
-    } catch (loadError) {
-      if (version === sessionVersion) {
-        showMessage(entryStatus, `Couldn't load your notes: ${loadError.message}`, "error");
+      journal.hidden = false;
+      authPanel.hidden = true;
+      authForm.reset();
+      showMessage(entryStatus, "");
+    } catch (error) {
+      if (version === stateVersion) {
+        activePassphrase = null;
+        journal.hidden = true;
+        authPanel.hidden = false;
+        showMessage(authStatus, `Couldn't open the journal: ${error.message}`, "error");
+      }
+    } finally {
+      if (version === stateVersion) {
+        submitButton.disabled = false;
       }
     }
   }
 
-  authForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const submitButton = authForm.querySelector('button[type="submit"]');
-    submitButton.disabled = true;
-    showMessage(authStatus, "Sending you a sign-in link...");
+  function lockJournal(message = "The journal is locked.") {
+    stateVersion += 1;
+    activePassphrase = null;
+    journal.hidden = true;
+    authPanel.hidden = false;
+    authForm.reset();
+    authorRoleSelect.value = "owner";
+    partnerEntryPanel.hidden = true;
+    partnerEntryButton.setAttribute("aria-expanded", "false");
+    updateRoleCopy();
+    showMessage(authStatus, message);
+  }
 
-    const email = new FormData(authForm).get("email");
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.href.split(/[?#]/)[0] },
-    });
-
-    submitButton.disabled = false;
-    if (error) {
-      showMessage(authStatus, `Couldn't send the sign-in link: ${error.message}`, "error");
+  async function refreshOwnEntries(version = stateVersion) {
+    const passphrase = activePassphrase;
+    if (!passphrase) {
       return;
     }
 
-    showMessage(authStatus, "Check your inbox for the sign-in link.");
-  });
-
-  async function signOut() {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      showMessage(entryStatus, `Couldn't sign out: ${error.message}`, "error");
+    try {
+      const entries = await loadEntries(authorRoleSelect.value, passphrase);
+      if (version !== stateVersion || activePassphrase !== passphrase) {
+        return;
+      }
+      renderEntries(myEntries, entries, "No notes yet. You can add one whenever you want.");
+    } catch (error) {
+      if (version === stateVersion && activePassphrase === passphrase) {
+        if (error.status === 401 || error.status === 429) {
+          lockJournal(error.message);
+        } else {
+          showMessage(entryStatus, `Couldn't load your notes: ${error.message}`, "error");
+        }
+      }
     }
   }
 
-  signOutButton.addEventListener("click", signOut);
-  journalSignOut.addEventListener("click", signOut);
+  authPanel.hidden = false;
+  showMessage(authStatus, "Enter the password to open the journal.");
+
+  authForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const passphrase = new FormData(authForm).get("passphrase");
+    if (typeof passphrase === "string" && passphrase.length > 0) {
+      await openJournal(passphrase);
+    }
+  });
+
+  journalSignOut.addEventListener("click", () => lockJournal());
+
+  authorRoleSelect.addEventListener("change", async () => {
+    if (!activePassphrase) {
+      return;
+    }
+    const version = ++stateVersion;
+    partnerEntryPanel.hidden = true;
+    partnerEntryButton.setAttribute("aria-expanded", "false");
+    updateRoleCopy();
+    await refreshOwnEntries(version);
+  });
 
   entryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!activeSession || !activeMember) {
-      showMessage(entryStatus, "Sign in again before saving a note.", "error");
+    const passphrase = activePassphrase;
+    if (!passphrase) {
+      showMessage(entryStatus, "Unlock the journal before saving a note.", "error");
       return;
     }
 
@@ -268,91 +267,78 @@ if (!configured) {
 
     saveEntryButton.disabled = true;
     showMessage(entryStatus, "Saving your note...");
-    const version = sessionVersion;
-    const authorId = activeSession.user.id;
-    const { error } = await supabase.from("daily_entries").insert({
-      author_id: authorId,
-      entry_date: entryDate.value,
-      body,
-    });
-    saveEntryButton.disabled = false;
-
-    if (version !== sessionVersion || activeSession?.user.id !== authorId) {
-      return;
-    }
-    if (error) {
-      showMessage(entryStatus, `Couldn't save your note: ${error.message}`, "error");
-      return;
-    }
-
-    entryBody.value = "";
-    showMessage(entryStatus, "Your note is saved.");
+    const version = stateVersion;
     try {
-      renderEntries(
-        myEntries,
-        await loadEntries(activeMember.user_id),
-        "No notes yet. You can add one whenever you want.",
-      );
-    } catch (loadError) {
-      showMessage(entryStatus, `Your note was saved, but I couldn't refresh the list: ${loadError.message}`, "error");
+      await journalRequest("save", passphrase, {
+        authorRole: authorRoleSelect.value,
+        entryDate: entryDate.value,
+        body,
+      });
+      if (version !== stateVersion || activePassphrase !== passphrase) {
+        return;
+      }
+      entryBody.value = "";
+      showMessage(entryStatus, "Your note is saved.");
+      await refreshOwnEntries(version);
+    } catch (error) {
+      if (version === stateVersion && activePassphrase === passphrase) {
+        if (error.status === 401 || error.status === 429) {
+          lockJournal(error.message);
+        } else {
+          showMessage(entryStatus, `Couldn't save your note: ${error.message}`, "error");
+        }
+      }
+    } finally {
+      saveEntryButton.disabled = false;
     }
   });
 
   partnerEntryButton.addEventListener("click", async () => {
-    if (!activeMember) {
-      return;
-    }
-
-    const counterpart = members.find((member) => member.user_id !== activeMember.user_id);
-    if (!counterpart) {
+    const passphrase = activePassphrase;
+    if (!passphrase) {
       return;
     }
 
     if (!partnerEntryPanel.hidden) {
       partnerEntryPanel.hidden = true;
       partnerEntryButton.setAttribute("aria-expanded", "false");
-      partnerEntryButton.textContent =
-        activeMember.journal_role === "owner"
-          ? `Read ${possessive(members.find((member) => member.journal_role === "geia").display_name)} days`
-          : "Read my days";
+      updateRoleCopy();
       partnerEntries.replaceChildren();
       return;
     }
 
     partnerEntryButton.disabled = true;
     partnerEntryButton.textContent = "Opening my notes...";
-    const version = sessionVersion;
-    const memberId = activeMember.user_id;
+    const version = stateVersion;
+    const partnerRole = authorRoleSelect.value === "owner" ? "geia" : "owner";
     try {
-      const entries = await loadEntries(counterpart.user_id);
-      if (version !== sessionVersion) {
+      const entries = await loadEntries(partnerRole, passphrase);
+      if (version !== stateVersion || activePassphrase !== passphrase) {
         return;
       }
-      renderEntries(partnerEntries, entries, "I haven't added any notes yet.");
+      const emptyMessage = partnerRole === "geia"
+        ? "Geia hasn't added any notes yet."
+        : "I haven't added any notes yet.";
+      renderEntries(partnerEntries, entries, emptyMessage);
       partnerEntryPanel.hidden = false;
       partnerEntryButton.setAttribute("aria-expanded", "true");
       partnerEntryButton.textContent = "Close my days";
     } catch (error) {
-      if (version === sessionVersion) {
-        showMessage(entryStatus, `Couldn't load my notes: ${error.message}`, "error");
+      if (version === stateVersion && activePassphrase === passphrase) {
+        if (error.status === 401 || error.status === 429) {
+          lockJournal(error.message);
+        } else {
+          showMessage(entryStatus, `Couldn't load my notes: ${error.message}`, "error");
+        }
       }
     } finally {
       partnerEntryButton.disabled = false;
-      if (version !== sessionVersion || activeMember?.user_id !== memberId) {
+      if (version !== stateVersion || activePassphrase !== passphrase) {
         return;
       }
       if (partnerEntryPanel.hidden) {
-        partnerEntryButton.textContent =
-          activeMember.journal_role === "owner"
-            ? `Read ${possessive(members.find((member) => member.journal_role === "geia")?.display_name || "Geia")} days`
-            : "Read my days";
+        updateRoleCopy();
       }
     }
-  });
-
-  supabase.auth.onAuthStateChange((_event, session) => {
-    window.setTimeout(() => {
-      void loadJournal(session);
-    }, 0);
   });
 }

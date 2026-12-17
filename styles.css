@@ -250,7 +250,8 @@ label {
 }
 
 input,
-textarea {
+textarea,
+select {
   width: 100%;
   border: 1px solid #dcd8ce;
   border-radius: 8px;
@@ -260,7 +261,8 @@ textarea {
   font-size: 14px;
 }
 
-input {
+input,
+select {
   min-height: 44px;
   padding: 0 12px;
 }
@@ -352,6 +354,21 @@ a:focus-visible {
   align-items: flex-start;
   gap: 15px;
   margin-bottom: 19px;
+}
+
+.journal-controls {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+
+.journal-controls label {
+  margin: 0;
+}
+
+.journal-controls select {
+  min-width: 120px;
+  margin-top: 6px;
 }
 
 .journal-heading h2 {
@@ -556,6 +573,10 @@ footer {
 
   .journal-heading {
     align-items: flex-start;
+  }
+
+  .journal-controls {
+    justify-items: stretch;
   }
 
   .journal-heading .button {
