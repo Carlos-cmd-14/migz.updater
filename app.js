@@ -10,15 +10,12 @@ const entryDate = document.querySelector("#entry-date");
 const entryBody = document.querySelector("#entry-body");
 const entryStatus = document.querySelector("#entry-status");
 const saveEntryButton = document.querySelector("#save-entry-button");
-const myEntries = document.querySelector("#my-entries");
-const partnerEntries = document.querySelector("#partner-entries");
-const partnerEntryPanel = document.querySelector("#partner-entry-panel");
-const partnerEntryButton = document.querySelector("#toggle-partner-entries");
+const visibleEntries = document.querySelector("#visible-entries");
 const authorRoleSelect = document.querySelector("#author-role");
+const pageTitleName = document.querySelector("#page-title-name");
 const journalTitle = document.querySelector("#journal-title");
-const myEntriesTitle = document.querySelector("#my-entries-title");
-const partnerEntriesTitle = document.querySelector("#partner-entries-title");
-const optionalTitle = document.querySelector("#optional-title");
+const visibleEntriesTitle = document.querySelector("#visible-entries-title");
+const visibleEntriesEyebrow = document.querySelector("#visible-entries-eyebrow");
 
 const configured =
   SUPABASE_URL.startsWith("https://") &&
@@ -38,12 +35,12 @@ function localDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function possessive(name) {
-  return name.endsWith("s") ? `${name}’` : `${name}’s`;
-}
-
 function nameForRole(role) {
   return role === "owner" ? "Migz" : "Geia";
+}
+
+function otherRole(role) {
+  return role === "owner" ? "geia" : "owner";
 }
 
 function formatEntryDate(dateString) {
@@ -54,6 +51,16 @@ function formatEntryDate(dateString) {
     month: "long",
     day: "numeric",
   }).format(date);
+}
+
+function formatEntryTimestamp(timestamp) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(timestamp));
 }
 
 function renderEntries(container, entries, emptyMessage) {
@@ -85,10 +92,20 @@ function renderEntries(container, entries, emptyMessage) {
     group.append(heading);
 
     for (const entry of datedEntries) {
+      const noteItem = document.createElement("div");
+      noteItem.className = "entry-note-item";
+
+      const timestamp = document.createElement("time");
+      timestamp.className = "entry-time";
+      timestamp.dateTime = entry.created_at;
+      timestamp.textContent = `Added ${formatEntryTimestamp(entry.created_at)}`;
+
       const note = document.createElement("p");
       note.className = "entry-note";
       note.textContent = entry.body;
-      group.append(note);
+
+      noteItem.append(timestamp, note);
+      group.append(noteItem);
     }
 
     container.append(group);
@@ -128,7 +145,7 @@ async function journalRequest(action, passphrase, data = {}) {
 
 if (!configured) {
   authPanel.hidden = false;
-  authForm.querySelectorAll("input, button").forEach((control) => {
+  authForm.querySelectorAll("input, select, button").forEach((control) => {
     control.disabled = true;
   });
   showMessage(
@@ -138,6 +155,7 @@ if (!configured) {
   );
 } else {
   let activePassphrase = null;
+  let activeRole = null;
   let stateVersion = 0;
 
   async function loadEntries(authorRole, passphrase) {
@@ -145,34 +163,32 @@ if (!configured) {
     return result.entries;
   }
 
-  function updateRoleCopy() {
-    const isOwner = authorRoleSelect.value === "owner";
-    const partnerName = nameForRole(isOwner ? "geia" : "owner");
+  function updateRoleCopy(authorRole) {
+    const partnerName = nameForRole(otherRole(authorRole));
+    pageTitleName.textContent = nameForRole(authorRole);
     journalTitle.textContent = "How was your day?";
-    myEntriesTitle.textContent = "Your days";
-    optionalTitle.textContent = `${partnerName}’s days`;
-    partnerEntriesTitle.textContent = `${partnerName}’s days`;
-    partnerEntryButton.textContent = `Read ${possessive(partnerName)} days`;
+    visibleEntriesEyebrow.textContent = `Notes from ${partnerName}`;
+    visibleEntriesTitle.textContent = `${partnerName}’s days`;
   }
 
-  async function openJournal(passphrase) {
+  async function openJournal(passphrase, authorRole) {
     const version = ++stateVersion;
     const submitButton = authForm.querySelector('button[type="submit"]');
     submitButton.disabled = true;
     showMessage(authStatus, "Checking the password...");
 
     try {
-      const entries = await loadEntries(authorRoleSelect.value, passphrase);
+      const partnerName = nameForRole(otherRole(authorRole));
+      const entries = await loadEntries(otherRole(authorRole), passphrase);
       if (version !== stateVersion) {
         return;
       }
 
       activePassphrase = passphrase;
-      updateRoleCopy();
+      activeRole = authorRole;
+      updateRoleCopy(authorRole);
       entryDate.value = localDateString();
-      partnerEntryPanel.hidden = true;
-      partnerEntryButton.setAttribute("aria-expanded", "false");
-      renderEntries(myEntries, entries, "No notes yet. You can add one whenever you want.");
+      renderEntries(visibleEntries, entries, `${partnerName} hasn't added any notes yet.`);
       journal.hidden = false;
       authPanel.hidden = true;
       authForm.reset();
@@ -194,28 +210,28 @@ if (!configured) {
   function lockJournal(message = "The journal is locked.") {
     stateVersion += 1;
     activePassphrase = null;
+    activeRole = null;
     journal.hidden = true;
     authPanel.hidden = false;
     authForm.reset();
-    authorRoleSelect.value = "owner";
-    partnerEntryPanel.hidden = true;
-    partnerEntryButton.setAttribute("aria-expanded", "false");
-    updateRoleCopy();
+    pageTitleName.textContent = "Geia";
     showMessage(authStatus, message);
   }
 
-  async function refreshOwnEntries(version = stateVersion) {
+  async function refreshVisibleEntries(version = stateVersion) {
     const passphrase = activePassphrase;
-    if (!passphrase) {
+    const authorRole = activeRole;
+    if (!passphrase || !authorRole) {
       return;
     }
 
     try {
-      const entries = await loadEntries(authorRoleSelect.value, passphrase);
+      const partnerName = nameForRole(otherRole(authorRole));
+      const entries = await loadEntries(otherRole(authorRole), passphrase);
       if (version !== stateVersion || activePassphrase !== passphrase) {
         return;
       }
-      renderEntries(myEntries, entries, "No notes yet. You can add one whenever you want.");
+      renderEntries(visibleEntries, entries, `${partnerName} hasn't added any notes yet.`);
     } catch (error) {
       if (version === stateVersion && activePassphrase === passphrase) {
         if (error.status === 401 || error.status === 429) {
@@ -233,23 +249,21 @@ if (!configured) {
   authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const passphrase = new FormData(authForm).get("passphrase");
-    if (typeof passphrase === "string" && passphrase.length > 0) {
-      await openJournal(passphrase);
+    const authorRole = authorRoleSelect.value;
+    if (
+      typeof passphrase === "string" &&
+      passphrase.length > 0 &&
+      (authorRole === "owner" || authorRole === "geia")
+    ) {
+      await openJournal(passphrase, authorRole);
     }
+  });
+
+  authorRoleSelect.addEventListener("change", () => {
+    pageTitleName.textContent = nameForRole(authorRoleSelect.value);
   });
 
   journalSignOut.addEventListener("click", () => lockJournal());
-
-  authorRoleSelect.addEventListener("change", async () => {
-    if (!activePassphrase) {
-      return;
-    }
-    const version = ++stateVersion;
-    partnerEntryPanel.hidden = true;
-    partnerEntryButton.setAttribute("aria-expanded", "false");
-    updateRoleCopy();
-    await refreshOwnEntries(version);
-  });
 
   entryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -270,7 +284,7 @@ if (!configured) {
     const version = stateVersion;
     try {
       await journalRequest("save", passphrase, {
-        authorRole: authorRoleSelect.value,
+        authorRole: activeRole,
         entryDate: entryDate.value,
         body,
       });
@@ -278,8 +292,8 @@ if (!configured) {
         return;
       }
       entryBody.value = "";
-      showMessage(entryStatus, "Your note is saved.");
-      await refreshOwnEntries(version);
+      showMessage(entryStatus, `Your note is saved for ${nameForRole(otherRole(activeRole))}.`);
+      await refreshVisibleEntries(version);
     } catch (error) {
       if (version === stateVersion && activePassphrase === passphrase) {
         if (error.status === 401 || error.status === 429) {
@@ -290,58 +304,6 @@ if (!configured) {
       }
     } finally {
       saveEntryButton.disabled = false;
-    }
-  });
-
-  partnerEntryButton.addEventListener("click", async () => {
-    const passphrase = activePassphrase;
-    if (!passphrase) {
-      return;
-    }
-
-    if (!partnerEntryPanel.hidden) {
-      partnerEntryPanel.hidden = true;
-      partnerEntryButton.setAttribute("aria-expanded", "false");
-      updateRoleCopy();
-      partnerEntries.replaceChildren();
-      return;
-    }
-
-    partnerEntryButton.disabled = true;
-    const version = stateVersion;
-    const partnerRole = authorRoleSelect.value === "owner" ? "geia" : "owner";
-    const partnerName = nameForRole(partnerRole);
-    partnerEntryButton.textContent = `Opening ${possessive(partnerName)} notes...`;
-    try {
-      const entries = await loadEntries(partnerRole, passphrase);
-      if (version !== stateVersion || activePassphrase !== passphrase) {
-        return;
-      }
-      const emptyMessage = `${partnerName} hasn't added any notes yet.`;
-      renderEntries(partnerEntries, entries, emptyMessage);
-      partnerEntryPanel.hidden = false;
-      partnerEntryButton.setAttribute("aria-expanded", "true");
-      partnerEntryButton.textContent = `Close ${possessive(partnerName)} days`;
-    } catch (error) {
-      if (version === stateVersion && activePassphrase === passphrase) {
-        if (error.status === 401 || error.status === 429) {
-          lockJournal(error.message);
-        } else {
-          showMessage(
-            entryStatus,
-            `Couldn't load ${possessive(partnerName)} notes: ${error.message}`,
-            "error",
-          );
-        }
-      }
-    } finally {
-      partnerEntryButton.disabled = false;
-      if (version !== stateVersion || activePassphrase !== passphrase) {
-        return;
-      }
-      if (partnerEntryPanel.hidden) {
-        updateRoleCopy();
-      }
     }
   });
 }

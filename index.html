@@ -17,10 +17,10 @@
       <section class="hero" id="top" aria-labelledby="page-title">
         <div class="hero-copy">
           <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Is everything alright?</p>
-          <h1 id="page-title">Hey, Geia<span class="title-period">.</span></h1>
+          <h1 id="page-title">Hey, <span id="page-title-name">Geia</span><span class="title-period">.</span></h1>
           <p class="hero-description">
             I made this page so we can share how our days went. You can write
-            about your day here, and read about mine if you want. No pressure
+            about your day here and read the other person's notes. No pressure
             to reply.
           </p>
         </div>
@@ -36,10 +36,17 @@
       <section class="auth-panel panel" id="auth-panel" aria-labelledby="auth-title" hidden>
         <h2 id="auth-title">Unlock the journal</h2>
         <p class="panel-copy">
-          Enter the password to open this page. Don't worry, only the two of us can read these notes.
+          Choose who’s opening the journal, then enter the shared password.
+          Anyone with it can open either page and add notes under either name.
         </p>
         <form id="auth-form">
-          <label for="passphrase">Password</label>
+          <label for="author-role">Choose a name</label>
+          <select id="author-role" name="author-role" required>
+            <option value="" selected disabled>Choose your name</option>
+            <option value="owner">Migz</option>
+            <option value="geia">Geia</option>
+          </select>
+          <label for="passphrase">Shared password</label>
           <div class="form-row">
             <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>
             <button class="button button-primary" type="submit">Unlock journal</button>
@@ -55,17 +62,10 @@
           <div>
             <h2 id="journal-title">How was your day?</h2>
             <p class="panel-copy">
-              Write whatever you feel like sharing. You can keep it short.
+              Write whatever you feel like sharing. This note will show up on the other person's page.
             </p>
           </div>
           <div class="journal-controls">
-            <label for="author-role">
-              Writing as
-              <select id="author-role" name="author-role">
-                <option value="owner">Migz</option>
-                <option value="geia">Geia</option>
-              </select>
-            </label>
             <button class="button button-quiet" id="journal-sign-out" type="button">Lock journal</button>
           </div>
         </div>
@@ -83,50 +83,20 @@
             required
           ></textarea>
           <div class="entry-form-footer">
-            <span class="form-hint">Only people with the password can read these notes.</span>
+            <span class="form-hint">This note will only show on the other person's page.</span>
             <button class="button button-primary" id="save-entry-button" type="submit">Save note</button>
           </div>
           <p class="form-message" id="entry-status" role="status" aria-live="polite"></p>
         </form>
 
-        <section class="entries-section" aria-labelledby="my-entries-title">
+        <section class="entries-section" aria-labelledby="visible-entries-title">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">Your notes</p>
-              <h2 id="my-entries-title">Your days</h2>
+              <p class="eyebrow" id="visible-entries-eyebrow">Notes from Geia</p>
+              <h2 id="visible-entries-title">Geia’s days</h2>
             </div>
           </div>
-          <div class="entry-list" id="my-entries" aria-live="polite"></div>
-        </section>
-
-        <section class="optional-section" aria-labelledby="optional-title">
-          <span class="optional-mark" aria-hidden="true">✳</span>
-          <div class="optional-copy">
-            <p class="eyebrow">If you want to read my updates</p>
-            <h2 id="optional-title">My days</h2>
-            <p class="panel-copy">
-              If you want to know what I’ve been up to, you can read my notes here.
-            </p>
-            <button
-              class="button button-secondary"
-              id="toggle-partner-entries"
-              type="button"
-              aria-expanded="false"
-              aria-controls="partner-entry-panel"
-            >
-              Read my days
-            </button>
-          </div>
-        </section>
-
-        <section class="entries-section partner-section" id="partner-entry-panel" aria-labelledby="partner-entries-title" hidden>
-          <div class="section-heading">
-            <div>
-              <p class="eyebrow">My updates</p>
-              <h2 id="partner-entries-title">My days</h2>
-            </div>
-          </div>
-          <div class="entry-list" id="partner-entries" aria-live="polite"></div>
+          <div class="entry-list" id="visible-entries" aria-live="polite"></div>
         </section>
       </section>
 

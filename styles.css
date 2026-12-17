@@ -249,6 +249,10 @@ label {
   gap: 9px;
 }
 
+#author-role {
+  margin-bottom: 17px;
+}
+
 input,
 textarea,
 select {
@@ -435,20 +439,37 @@ a:focus-visible {
 }
 
 .entry-day {
-  padding: 17px 19px;
+  display: grid;
+  gap: 11px;
+  padding: 18px;
   border: 1px solid #e9e5db;
   border-radius: 11px;
   background: rgb(255 255 255 / 52%);
 }
 
 .entry-date {
-  margin-bottom: 10px;
+  margin-bottom: 0;
   color: #627766;
   font-family: "DM Sans", "Segoe UI", sans-serif;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.entry-time {
+  display: block;
+  margin-bottom: 8px;
+  color: #627766;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.entry-note-item {
+  padding: 13px 15px;
+  border: 1px solid #eeeae1;
+  border-radius: 9px;
+  background: #fffefa;
 }
 
 .entry-note {
@@ -468,46 +489,6 @@ a:focus-visible {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.65;
-}
-
-.optional-section {
-  display: grid;
-  grid-template-columns: 45px 1fr;
-  gap: 17px;
-  align-items: start;
-  margin-top: 43px;
-  padding: 23px;
-  border: 1px solid #e7dfd1;
-  border-radius: 13px;
-  background: #f0ece1;
-}
-
-.optional-mark {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 11px;
-  background: #e4dccb;
-  color: #a97958;
-  font-size: 20px;
-}
-
-.optional-copy .eyebrow {
-  margin-bottom: 7px;
-}
-
-.optional-copy h2 {
-  margin-bottom: 7px;
-  font-size: 25px;
-}
-
-.optional-copy .panel-copy {
-  margin-bottom: 14px;
-}
-
-.partner-section {
-  margin-top: 30px;
 }
 
 footer {
@@ -581,12 +562,6 @@ footer {
 
   .journal-heading .button {
     flex: 0 0 auto;
-  }
-
-  .optional-section {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 19px;
   }
 
   footer {
