@@ -36,17 +36,16 @@
       <section class="auth-panel panel" id="auth-panel" aria-labelledby="auth-title" hidden>
         <h2 id="auth-title">Unlock the journal</h2>
         <p class="panel-copy">
-          Choose who’s opening the journal, then enter the shared password.
-          Anyone with it can open either page and add notes under either name.
+          It's the same password I gave to you 😜
         </p>
         <form id="auth-form">
-          <label for="author-role">Choose a name</label>
+          <label for="author-role">Choose here</label>
           <select id="author-role" name="author-role" required>
-            <option value="" selected disabled>Choose your name</option>
+            <option value="" selected disabled>Choose your character</option>
             <option value="owner">Migz</option>
             <option value="geia">Geia</option>
           </select>
-          <label for="passphrase">Shared password</label>
+          <label for="passphrase">Enter password</label>
           <div class="form-row">
             <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>
             <button class="button button-primary" type="submit">Unlock journal</button>
@@ -62,7 +61,7 @@
           <div>
             <h2 id="journal-title">How was your day?</h2>
             <p class="panel-copy">
-              Write whatever you feel like sharing. This note will show up on the other person's page.
+              Write whatever you feel like sharing. This note will show up on their page.
             </p>
           </div>
           <div class="journal-controls">
@@ -83,7 +82,7 @@
             required
           ></textarea>
           <div class="entry-form-footer">
-            <span class="form-hint">This note will only show on the other person's page.</span>
+            <span class="form-hint">Have a great day ahead!</span>
             <button class="button button-primary" id="save-entry-button" type="submit">Save note</button>
           </div>
           <p class="form-message" id="entry-status" role="status" aria-live="polite"></p>
