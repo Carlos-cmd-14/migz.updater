@@ -1,9 +1,8 @@
-# A little space for our days
+# Geia's journal
 
-A gentle, invite-only shared journal for Geia and me. Both people can leave
-dated notes; the other person's timeline stays tucked away until the reader
-chooses to open it. This static site uses Supabase for passwordless sign-in and
-shared storage.
+A shared journal for Geia and me. We can leave dated notes about our days and
+read each other's updates whenever we want. The site uses Supabase for email
+sign-in and shared storage.
 
 ## Supabase setup
 
