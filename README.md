@@ -1,4 +1,4 @@
-# Geia's journal
+# Migz and Geia's journal
 
 A private day journal for me, with the option to share it with Geia when I'm
 ready. The site uses a server-checked password and Supabase for storage.
@@ -28,7 +28,7 @@ or the page is closed. Five incorrect attempts from the same IP lock access
 for 15 minutes.
 
 This is one shared password, not separate identities. Anyone who knows it can
-read both timelines and choose whether a note is labeled as Me or Geia. Share
+read both timelines and choose whether a note is labeled as Migz or Geia. Share
 it only when ready. The browser key in `app-config.js` is publishable. Never
 put a Supabase `service_role` or secret key in frontend code.
 
