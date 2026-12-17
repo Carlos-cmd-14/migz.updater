@@ -249,6 +249,10 @@ label {
   gap: 9px;
 }
 
+#author-role {
+  margin-bottom: 17px;
+}
+
 input,
 textarea,
 select {
@@ -449,6 +453,18 @@ a:focus-visible {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.entry-time {
+  display: block;
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.entry-date + .entry-time {
+  margin-top: 0;
 }
 
 .entry-note {

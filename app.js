@@ -15,10 +15,14 @@ const partnerEntries = document.querySelector("#partner-entries");
 const partnerEntryPanel = document.querySelector("#partner-entry-panel");
 const partnerEntryButton = document.querySelector("#toggle-partner-entries");
 const authorRoleSelect = document.querySelector("#author-role");
+const pageTitleName = document.querySelector("#page-title-name");
 const journalTitle = document.querySelector("#journal-title");
 const myEntriesTitle = document.querySelector("#my-entries-title");
 const partnerEntriesTitle = document.querySelector("#partner-entries-title");
 const optionalTitle = document.querySelector("#optional-title");
+const optionalEyebrow = document.querySelector("#optional-eyebrow");
+const optionalCopy = document.querySelector("#optional-copy");
+const partnerEntriesEyebrow = document.querySelector("#partner-entries-eyebrow");
 
 const configured =
   SUPABASE_URL.startsWith("https://") &&
@@ -56,6 +60,13 @@ function formatEntryDate(dateString) {
   }).format(date);
 }
 
+function formatEntryTime(timestamp) {
+  return new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(timestamp));
+}
+
 function renderEntries(container, entries, emptyMessage) {
   container.replaceChildren();
 
@@ -85,6 +96,12 @@ function renderEntries(container, entries, emptyMessage) {
     group.append(heading);
 
     for (const entry of datedEntries) {
+      const timestamp = document.createElement("time");
+      timestamp.className = "entry-time";
+      timestamp.dateTime = entry.created_at;
+      timestamp.textContent = formatEntryTime(entry.created_at);
+      group.append(timestamp);
+
       const note = document.createElement("p");
       note.className = "entry-note";
       note.textContent = entry.body;
@@ -128,7 +145,7 @@ async function journalRequest(action, passphrase, data = {}) {
 
 if (!configured) {
   authPanel.hidden = false;
-  authForm.querySelectorAll("input, button").forEach((control) => {
+  authForm.querySelectorAll("input, select, button").forEach((control) => {
     control.disabled = true;
   });
   showMessage(
@@ -138,6 +155,7 @@ if (!configured) {
   );
 } else {
   let activePassphrase = null;
+  let activeRole = null;
   let stateVersion = 0;
 
   async function loadEntries(authorRole, passphrase) {
@@ -145,30 +163,36 @@ if (!configured) {
     return result.entries;
   }
 
-  function updateRoleCopy() {
-    const isOwner = authorRoleSelect.value === "owner";
-    const partnerName = nameForRole(isOwner ? "geia" : "owner");
+  function updateRoleCopy(authorRole) {
+    const partnerRole = authorRole === "owner" ? "geia" : "owner";
+    const partnerName = nameForRole(partnerRole);
+    pageTitleName.textContent = nameForRole(authorRole);
     journalTitle.textContent = "How was your day?";
     myEntriesTitle.textContent = "Your days";
+    optionalEyebrow.textContent = `If you want to read ${possessive(partnerName)} updates`;
     optionalTitle.textContent = `${partnerName}’s days`;
+    optionalCopy.textContent =
+      `If you want to know what ${partnerName} has been up to, you can read ${possessive(partnerName)} notes here.`;
+    partnerEntriesEyebrow.textContent = `${partnerName}’s updates`;
     partnerEntriesTitle.textContent = `${partnerName}’s days`;
     partnerEntryButton.textContent = `Read ${possessive(partnerName)} days`;
   }
 
-  async function openJournal(passphrase) {
+  async function openJournal(passphrase, authorRole) {
     const version = ++stateVersion;
     const submitButton = authForm.querySelector('button[type="submit"]');
     submitButton.disabled = true;
     showMessage(authStatus, "Checking the password...");
 
     try {
-      const entries = await loadEntries(authorRoleSelect.value, passphrase);
+      const entries = await loadEntries(authorRole, passphrase);
       if (version !== stateVersion) {
         return;
       }
 
       activePassphrase = passphrase;
-      updateRoleCopy();
+      activeRole = authorRole;
+      updateRoleCopy(authorRole);
       entryDate.value = localDateString();
       partnerEntryPanel.hidden = true;
       partnerEntryButton.setAttribute("aria-expanded", "false");
@@ -194,24 +218,25 @@ if (!configured) {
   function lockJournal(message = "The journal is locked.") {
     stateVersion += 1;
     activePassphrase = null;
+    activeRole = null;
     journal.hidden = true;
     authPanel.hidden = false;
     authForm.reset();
-    authorRoleSelect.value = "owner";
+    pageTitleName.textContent = "Geia";
     partnerEntryPanel.hidden = true;
     partnerEntryButton.setAttribute("aria-expanded", "false");
-    updateRoleCopy();
     showMessage(authStatus, message);
   }
 
   async function refreshOwnEntries(version = stateVersion) {
     const passphrase = activePassphrase;
-    if (!passphrase) {
+    const authorRole = activeRole;
+    if (!passphrase || !authorRole) {
       return;
     }
 
     try {
-      const entries = await loadEntries(authorRoleSelect.value, passphrase);
+      const entries = await loadEntries(authorRole, passphrase);
       if (version !== stateVersion || activePassphrase !== passphrase) {
         return;
       }
@@ -233,23 +258,21 @@ if (!configured) {
   authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const passphrase = new FormData(authForm).get("passphrase");
-    if (typeof passphrase === "string" && passphrase.length > 0) {
-      await openJournal(passphrase);
+    const authorRole = authorRoleSelect.value;
+    if (
+      typeof passphrase === "string" &&
+      passphrase.length > 0 &&
+      (authorRole === "owner" || authorRole === "geia")
+    ) {
+      await openJournal(passphrase, authorRole);
     }
+  });
+
+  authorRoleSelect.addEventListener("change", () => {
+    pageTitleName.textContent = nameForRole(authorRoleSelect.value);
   });
 
   journalSignOut.addEventListener("click", () => lockJournal());
-
-  authorRoleSelect.addEventListener("change", async () => {
-    if (!activePassphrase) {
-      return;
-    }
-    const version = ++stateVersion;
-    partnerEntryPanel.hidden = true;
-    partnerEntryButton.setAttribute("aria-expanded", "false");
-    updateRoleCopy();
-    await refreshOwnEntries(version);
-  });
 
   entryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -270,7 +293,7 @@ if (!configured) {
     const version = stateVersion;
     try {
       await journalRequest("save", passphrase, {
-        authorRole: authorRoleSelect.value,
+        authorRole: activeRole,
         entryDate: entryDate.value,
         body,
       });
@@ -302,14 +325,14 @@ if (!configured) {
     if (!partnerEntryPanel.hidden) {
       partnerEntryPanel.hidden = true;
       partnerEntryButton.setAttribute("aria-expanded", "false");
-      updateRoleCopy();
+      updateRoleCopy(activeRole);
       partnerEntries.replaceChildren();
       return;
     }
 
     partnerEntryButton.disabled = true;
     const version = stateVersion;
-    const partnerRole = authorRoleSelect.value === "owner" ? "geia" : "owner";
+    const partnerRole = activeRole === "owner" ? "geia" : "owner";
     const partnerName = nameForRole(partnerRole);
     partnerEntryButton.textContent = `Opening ${possessive(partnerName)} notes...`;
     try {
@@ -340,7 +363,7 @@ if (!configured) {
         return;
       }
       if (partnerEntryPanel.hidden) {
-        updateRoleCopy();
+        updateRoleCopy(activeRole);
       }
     }
   });

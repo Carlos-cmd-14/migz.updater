@@ -17,7 +17,7 @@
       <section class="hero" id="top" aria-labelledby="page-title">
         <div class="hero-copy">
           <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Is everything alright?</p>
-          <h1 id="page-title">Hey, Geia<span class="title-period">.</span></h1>
+          <h1 id="page-title">Hey, <span id="page-title-name">Geia</span><span class="title-period">.</span></h1>
           <p class="hero-description">
             I made this page so we can share how our days went. You can write
             about your day here, and read about mine if you want. No pressure
@@ -36,11 +36,17 @@
       <section class="auth-panel panel" id="auth-panel" aria-labelledby="auth-title" hidden>
         <h2 id="auth-title">Unlock the journal</h2>
         <p class="panel-copy">
-          Enter the password to open this page. Anyone with it can read and add
-          notes under either name.
+          Choose who’s opening the journal, then enter the shared password.
+          Anyone with it can open either page and add notes under either name.
         </p>
         <form id="auth-form">
-          <label for="passphrase">Password</label>
+          <label for="author-role">Choose a name</label>
+          <select id="author-role" name="author-role" required>
+            <option value="" selected disabled>Choose your name</option>
+            <option value="owner">Migz</option>
+            <option value="geia">Geia</option>
+          </select>
+          <label for="passphrase">Shared password</label>
           <div class="form-row">
             <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required>
             <button class="button button-primary" type="submit">Unlock journal</button>
@@ -60,13 +66,6 @@
             </p>
           </div>
           <div class="journal-controls">
-            <label for="author-role">
-              Writing as
-              <select id="author-role" name="author-role">
-                <option value="owner">Migz</option>
-                <option value="geia">Geia</option>
-              </select>
-            </label>
             <button class="button button-quiet" id="journal-sign-out" type="button">Lock journal</button>
           </div>
         </div>
@@ -103,9 +102,9 @@
         <section class="optional-section" aria-labelledby="optional-title">
           <span class="optional-mark" aria-hidden="true">✳</span>
           <div class="optional-copy">
-            <p class="eyebrow">If you want to read my updates</p>
+            <p class="eyebrow" id="optional-eyebrow">If you want to read my updates</p>
             <h2 id="optional-title">My days</h2>
-            <p class="panel-copy">
+            <p class="panel-copy" id="optional-copy">
               If you want to know what I’ve been up to, you can read my notes here.
             </p>
             <button
@@ -123,7 +122,7 @@
         <section class="entries-section partner-section" id="partner-entry-panel" aria-labelledby="partner-entries-title" hidden>
           <div class="section-heading">
             <div>
-              <p class="eyebrow">My updates</p>
+              <p class="eyebrow" id="partner-entries-eyebrow">My updates</p>
               <h2 id="partner-entries-title">My days</h2>
             </div>
           </div>
