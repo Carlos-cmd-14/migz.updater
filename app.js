@@ -42,6 +42,10 @@ function possessive(name) {
   return name.endsWith("s") ? `${name}’` : `${name}’s`;
 }
 
+function nameForRole(role) {
+  return role === "owner" ? "Migz" : "Geia";
+}
+
 function formatEntryDate(dateString) {
   const date = new Date(`${dateString}T12:00:00`);
   return new Intl.DateTimeFormat(undefined, {
@@ -143,16 +147,12 @@ if (!configured) {
 
   function updateRoleCopy() {
     const isOwner = authorRoleSelect.value === "owner";
-    const geiaName = "Geia";
+    const partnerName = nameForRole(isOwner ? "geia" : "owner");
     journalTitle.textContent = "How was your day?";
     myEntriesTitle.textContent = "Your days";
-    optionalTitle.textContent = isOwner
-      ? `${geiaName}’s days`
-      : "My days";
-    partnerEntriesTitle.textContent = isOwner ? `${geiaName}’s days` : "My days";
-    partnerEntryButton.textContent = isOwner
-      ? `Read ${possessive(geiaName)} days`
-      : "Read my days";
+    optionalTitle.textContent = `${partnerName}’s days`;
+    partnerEntriesTitle.textContent = `${partnerName}’s days`;
+    partnerEntryButton.textContent = `Read ${possessive(partnerName)} days`;
   }
 
   async function openJournal(passphrase) {
@@ -308,27 +308,30 @@ if (!configured) {
     }
 
     partnerEntryButton.disabled = true;
-    partnerEntryButton.textContent = "Opening my notes...";
     const version = stateVersion;
     const partnerRole = authorRoleSelect.value === "owner" ? "geia" : "owner";
+    const partnerName = nameForRole(partnerRole);
+    partnerEntryButton.textContent = `Opening ${possessive(partnerName)} notes...`;
     try {
       const entries = await loadEntries(partnerRole, passphrase);
       if (version !== stateVersion || activePassphrase !== passphrase) {
         return;
       }
-      const emptyMessage = partnerRole === "geia"
-        ? "Geia hasn't added any notes yet."
-        : "I haven't added any notes yet.";
+      const emptyMessage = `${partnerName} hasn't added any notes yet.`;
       renderEntries(partnerEntries, entries, emptyMessage);
       partnerEntryPanel.hidden = false;
       partnerEntryButton.setAttribute("aria-expanded", "true");
-      partnerEntryButton.textContent = "Close my days";
+      partnerEntryButton.textContent = `Close ${possessive(partnerName)} days`;
     } catch (error) {
       if (version === stateVersion && activePassphrase === passphrase) {
         if (error.status === 401 || error.status === 429) {
           lockJournal(error.message);
         } else {
-          showMessage(entryStatus, `Couldn't load my notes: ${error.message}`, "error");
+          showMessage(
+            entryStatus,
+            `Couldn't load ${possessive(partnerName)} notes: ${error.message}`,
+            "error",
+          );
         }
       }
     } finally {
