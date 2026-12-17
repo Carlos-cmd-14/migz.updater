@@ -99,7 +99,7 @@ if (!configured) {
   });
   showMessage(
     authStatus,
-    "The journal needs a Supabase project first. Follow the setup steps in README.md, then add its URL and publishable key to app-config.js.",
+    "I haven't connected the journal yet. Ask me to finish setting it up.",
     "error",
   );
 } else {
@@ -135,11 +135,11 @@ if (!configured) {
     signOutButton.hidden = true;
 
     if (!session) {
-      showMessage(authStatus, "Sign in with one of the two invited email accounts.");
+      showMessage(authStatus, "Use one of our invited email accounts to sign in.");
       return;
     }
 
-    showMessage(authStatus, "Checking your invitation…");
+    showMessage(authStatus, "Checking your access...");
     signOutButton.hidden = false;
 
     const { data, error } = await supabase
@@ -152,7 +152,7 @@ if (!configured) {
     if (error) {
       showMessage(
         authStatus,
-        `Could not check your invitation: ${error.message}`,
+        `Couldn't check your access: ${error.message}`,
         "error",
       );
       return;
@@ -163,7 +163,7 @@ if (!configured) {
     if (!activeMember) {
       showMessage(
         authStatus,
-        "This account hasn’t been invited to the journal. Ask the owner to add it, then sign in again.",
+        "This email isn't on our list yet. Tell me and I'll add it, then sign in again.",
         "error",
       );
       return;
@@ -176,7 +176,7 @@ if (!configured) {
     ) {
       showMessage(
         authStatus,
-        "The journal needs exactly two invited accounts: one owner and one Geia account. Check the setup instructions.",
+        "I haven't finished setting up both accounts yet. Try again later.",
         "error",
       );
       return;
@@ -187,8 +187,8 @@ if (!configured) {
     journalTitle.textContent = "How was your day?";
     myEntriesTitle.textContent = "Your days";
     optionalTitle.textContent = isOwner
-      ? `A window into ${possessive(geiaName)} days`
-      : "A window into my days";
+      ? `${geiaName}’s days`
+      : "My days";
     partnerEntriesTitle.textContent = isOwner ? `${geiaName}’s days` : "My days";
     partnerEntryButton.textContent = isOwner
       ? `Read ${possessive(geiaName)} days`
@@ -206,10 +206,10 @@ if (!configured) {
       if (version !== sessionVersion) {
         return;
       }
-      renderEntries(myEntries, entries, "No notes here yet. Add one whenever you feel like it.");
+      renderEntries(myEntries, entries, "No notes yet. You can add one whenever you want.");
     } catch (loadError) {
       if (version === sessionVersion) {
-        showMessage(entryStatus, `Could not load your notes: ${loadError.message}`, "error");
+        showMessage(entryStatus, `Couldn't load your notes: ${loadError.message}`, "error");
       }
     }
   }
@@ -218,7 +218,7 @@ if (!configured) {
     event.preventDefault();
     const submitButton = authForm.querySelector('button[type="submit"]');
     submitButton.disabled = true;
-    showMessage(authStatus, "Sending your private sign-in link…");
+    showMessage(authStatus, "Sending you a sign-in link...");
 
     const email = new FormData(authForm).get("email");
     const { error } = await supabase.auth.signInWithOtp({
@@ -228,7 +228,7 @@ if (!configured) {
 
     submitButton.disabled = false;
     if (error) {
-      showMessage(authStatus, `Could not send the sign-in link: ${error.message}`, "error");
+      showMessage(authStatus, `Couldn't send the sign-in link: ${error.message}`, "error");
       return;
     }
 
@@ -238,7 +238,7 @@ if (!configured) {
   async function signOut() {
     const { error } = await supabase.auth.signOut();
     if (error) {
-      showMessage(entryStatus, `Could not sign out: ${error.message}`, "error");
+      showMessage(entryStatus, `Couldn't sign out: ${error.message}`, "error");
     }
   }
 
@@ -254,12 +254,12 @@ if (!configured) {
 
     const body = entryBody.value.trim();
     if (!body) {
-      showMessage(entryStatus, "Add a few words before saving.", "error");
+      showMessage(entryStatus, "Write a note before saving.", "error");
       return;
     }
 
     saveEntryButton.disabled = true;
-    showMessage(entryStatus, "Saving your note…");
+    showMessage(entryStatus, "Saving your note...");
     const version = sessionVersion;
     const authorId = activeSession.user.id;
     const { error } = await supabase.from("daily_entries").insert({
@@ -273,7 +273,7 @@ if (!configured) {
       return;
     }
     if (error) {
-      showMessage(entryStatus, `Could not save your note: ${error.message}`, "error");
+      showMessage(entryStatus, `Couldn't save your note: ${error.message}`, "error");
       return;
     }
 
@@ -283,10 +283,10 @@ if (!configured) {
       renderEntries(
         myEntries,
         await loadEntries(activeMember.user_id),
-        "No notes here yet. Add one whenever you feel like it.",
+        "No notes yet. You can add one whenever you want.",
       );
     } catch (loadError) {
-      showMessage(entryStatus, `Your note was saved, but the timeline didn’t refresh: ${loadError.message}`, "error");
+      showMessage(entryStatus, `Your note was saved, but I couldn't refresh the list: ${loadError.message}`, "error");
     }
   });
 
@@ -307,7 +307,7 @@ if (!configured) {
     }
 
     partnerEntryButton.disabled = true;
-    partnerEntryButton.textContent = "Opening the window…";
+    partnerEntryButton.textContent = "Opening my notes...";
     const version = sessionVersion;
     const memberId = activeMember.user_id;
     const counterpart = members.find((member) => member.user_id !== activeMember.user_id);
@@ -316,13 +316,13 @@ if (!configured) {
       if (version !== sessionVersion) {
         return;
       }
-      renderEntries(partnerEntries, entries, "There are no shared notes here yet.");
+      renderEntries(partnerEntries, entries, "I haven't added any notes yet.");
       partnerEntryPanel.hidden = false;
       partnerEntryButton.setAttribute("aria-expanded", "true");
       partnerEntryButton.textContent = "Close my days";
     } catch (error) {
       if (version === sessionVersion) {
-        showMessage(entryStatus, `Could not load the shared days: ${error.message}`, "error");
+        showMessage(entryStatus, `Couldn't load my notes: ${error.message}`, "error");
       }
     } finally {
       partnerEntryButton.disabled = false;
