@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta
+      name="description"
+      content="A gentle, private journal for Geia and me to share our days."
+    >
+    <meta name="theme-color" content="#f6f3eb">
+    <title>A little space for our days — for Geia</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="topline">
+        <a class="wordmark" href="#top" aria-label="Back to the beginning">
+          <span class="wordmark-mark" aria-hidden="true">g.</span>
+          <span>a little corner of the internet</span>
+        </a>
+        <span class="topline-note">made with care, for Geia</span>
+      </header>
+
+      <section class="hero" id="top" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> A small, open door</p>
+          <h1 id="page-title">Hi, Geia<span class="title-period">.</span></h1>
+          <p class="hero-description">
+            This is a little place for us to leave pieces of our days.
+            Write when you want, read when you want — no reply expected.
+          </p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="sun"></div>
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="flower flower-one"><i></i><i></i><i></i><i></i><b></b></div>
+          <div class="flower flower-two"><i></i><i></i><i></i><i></i><b></b></div>
+          <span class="art-caption">a softer kind of hello</span>
+        </div>
+      </section>
+
+      <section class="auth-panel panel" id="auth-panel" aria-labelledby="auth-title" hidden>
+        <p class="eyebrow">Just for the two of us</p>
+        <h2 id="auth-title">Come on in</h2>
+        <p class="panel-copy">
+          Sign in with your email and we’ll send you a private link. Only the
+          two invited accounts can open this journal.
+        </p>
+        <form id="auth-form">
+          <label for="email">Your email</label>
+          <div class="form-row">
+            <input id="email" name="email" type="email" autocomplete="email" required>
+            <button class="button button-primary" type="submit">Email me a sign-in link</button>
+          </div>
+        </form>
+        <p class="form-message" id="auth-status" role="status" aria-live="polite">
+          Connecting to the journal…
+        </p>
+        <button class="button button-quiet" id="sign-out-button" type="button" hidden>Sign out</button>
+      </section>
+
+      <section class="journal" id="journal" aria-labelledby="journal-title" hidden>
+        <div class="journal-heading">
+          <div>
+            <p class="eyebrow">A little check-in</p>
+            <h2 id="journal-title">How was your day?</h2>
+            <p class="panel-copy">
+              Leave a note about your day. Both of us can read it here, now or
+              later — whenever it feels right.
+            </p>
+          </div>
+          <button class="button button-quiet" id="journal-sign-out" type="button">Sign out</button>
+        </div>
+
+        <form class="entry-form panel" id="entry-form">
+          <label for="entry-date">The date</label>
+          <input id="entry-date" name="entry-date" type="date" required>
+          <label for="entry-body">What happened today?</label>
+          <textarea
+            id="entry-body"
+            name="entry-body"
+            rows="5"
+            maxlength="2000"
+            placeholder="The big things, the small things, or just how it felt."
+            required
+          ></textarea>
+          <div class="entry-form-footer">
+            <span class="form-hint">Only the two invited accounts can read these notes.</span>
+            <button class="button button-primary" id="save-entry-button" type="submit">Save this day</button>
+          </div>
+          <p class="form-message" id="entry-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <section class="entries-section" aria-labelledby="my-entries-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Your little timeline</p>
+              <h2 id="my-entries-title">Your days</h2>
+            </div>
+          </div>
+          <div class="entry-list" id="my-entries" aria-live="polite"></div>
+        </section>
+
+        <section class="optional-section" aria-labelledby="optional-title">
+          <span class="optional-mark" aria-hidden="true">✳</span>
+          <div class="optional-copy">
+            <p class="eyebrow">Whenever you feel like it</p>
+            <h2 id="optional-title">A window into my days</h2>
+            <p class="panel-copy">
+              My notes are here if you’re curious. They’ll stay tucked away until
+              you choose to open them.
+            </p>
+            <button
+              class="button button-secondary"
+              id="toggle-partner-entries"
+              type="button"
+              aria-expanded="false"
+              aria-controls="partner-entry-panel"
+            >
+              Read my days
+            </button>
+          </div>
+        </section>
+
+        <section class="entries-section partner-section" id="partner-entry-panel" aria-labelledby="partner-entries-title" hidden>
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Shared when you choose</p>
+              <h2 id="partner-entries-title">My days</h2>
+            </div>
+          </div>
+          <div class="entry-list" id="partner-entries" aria-live="polite"></div>
+        </section>
+      </section>
+
+      <footer>
+        <span>Read whenever. Leave whenever.</span>
+        <span class="footer-heart" aria-hidden="true">♡</span>
+        <span>Wishing you well, always.</span>
+      </footer>
+    </main>
+  </body>
+</html>
