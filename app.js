@@ -16,6 +16,8 @@ const myEntries = document.querySelector("#my-entries");
 const partnerEntries = document.querySelector("#partner-entries");
 const partnerEntryPanel = document.querySelector("#partner-entry-panel");
 const partnerEntryButton = document.querySelector("#toggle-partner-entries");
+const optionalSection = partnerEntryButton.closest(".optional-section");
+const entryPrivacyHint = document.querySelector(".form-hint");
 const journalTitle = document.querySelector("#journal-title");
 const myEntriesTitle = document.querySelector("#my-entries-title");
 const partnerEntriesTitle = document.querySelector("#partner-entries-title");
@@ -169,11 +171,14 @@ if (!configured) {
       return;
     }
 
-    if (
-      members.length !== 2 ||
-      !members.some((member) => member.journal_role === "owner") ||
-      !members.some((member) => member.journal_role === "geia")
-    ) {
+    const isOwner = activeMember.journal_role === "owner";
+    const hasOwner = members.some((member) => member.journal_role === "owner");
+    const hasGeia = members.some((member) => member.journal_role === "geia");
+    const ownerOnly = members.length === 1 && isOwner;
+    const sharedJournalReady =
+      members.length === 2 && hasOwner && hasGeia;
+
+    if (!ownerOnly && !sharedJournalReady) {
       showMessage(
         authStatus,
         "I haven't finished setting up both accounts yet. Try again later.",
@@ -182,10 +187,13 @@ if (!configured) {
       return;
     }
 
-    const isOwner = activeMember.journal_role === "owner";
     const geiaName = members.find((member) => member.journal_role === "geia")?.display_name || "Geia";
     journalTitle.textContent = "How was your day?";
     myEntriesTitle.textContent = "Your days";
+    optionalSection.hidden = ownerOnly;
+    entryPrivacyHint.textContent = ownerOnly
+      ? "Only I can read these notes for now."
+      : "Only you and I can read these notes.";
     optionalTitle.textContent = isOwner
       ? `${geiaName}’s days`
       : "My days";
@@ -295,6 +303,11 @@ if (!configured) {
       return;
     }
 
+    const counterpart = members.find((member) => member.user_id !== activeMember.user_id);
+    if (!counterpart) {
+      return;
+    }
+
     if (!partnerEntryPanel.hidden) {
       partnerEntryPanel.hidden = true;
       partnerEntryButton.setAttribute("aria-expanded", "false");
@@ -310,7 +323,6 @@ if (!configured) {
     partnerEntryButton.textContent = "Opening my notes...";
     const version = sessionVersion;
     const memberId = activeMember.user_id;
-    const counterpart = members.find((member) => member.user_id !== activeMember.user_id);
     try {
       const entries = await loadEntries(counterpart.user_id);
       if (version !== sessionVersion) {
