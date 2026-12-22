@@ -11,11 +11,15 @@ const entryBody = document.querySelector("#entry-body");
 const entryStatus = document.querySelector("#entry-status");
 const saveEntryButton = document.querySelector("#save-entry-button");
 const visibleEntries = document.querySelector("#visible-entries");
-const authorRoleSelect = document.querySelector("#author-role");
 const pageTitleName = document.querySelector("#page-title-name");
 const journalTitle = document.querySelector("#journal-title");
 const visibleEntriesTitle = document.querySelector("#visible-entries-title");
 const visibleEntriesEyebrow = document.querySelector("#visible-entries-eyebrow");
+const authorRoleSelect = document.querySelector("#author-role");
+const authorRoleLabel = document.querySelector('label[for="author-role"]');
+
+const SESSION_KEY = "journal-session";
+const TOKEN_HEADER = "x-journal-token";
 
 const configured =
   SUPABASE_URL.startsWith("https://") &&
@@ -33,14 +37,6 @@ function localDateString(date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function nameForRole(role) {
-  return role === "owner" ? "Migz" : "Geia";
-}
-
-function otherRole(role) {
-  return role === "owner" ? "geia" : "owner";
 }
 
 function formatEntryDate(dateString) {
@@ -113,15 +109,74 @@ function renderEntries(container, entries, emptyMessage) {
   }
 }
 
-async function journalRequest(action, passphrase, data = {}) {
+// The "Who's using this?" dropdown is no longer needed: the password decides
+// who you are, and the server tells the page. index.html stays as it is.
+function hideRolePicker() {
+  if (authorRoleSelect) {
+    authorRoleSelect.hidden = true;
+    authorRoleSelect.required = false;
+    authorRoleSelect.removeAttribute("required");
+  }
+  if (authorRoleLabel) {
+    authorRoleLabel.hidden = true;
+  }
+}
+
+function readStoredSession() {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed.token !== "string" ||
+      typeof parsed.role !== "string" ||
+      typeof parsed.name !== "string" ||
+      typeof parsed.partnerName !== "string"
+    ) {
+      return null;
+    }
+    if (typeof parsed.expiresAt === "number" && parsed.expiresAt * 1000 <= Date.now()) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function storeSession(session) {
+  try {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // A blocked sessionStorage only costs a password retype on refresh.
+  }
+}
+
+function clearStoredSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+async function journalRequest(action, data = {}, token = null) {
+  const headers = {
+    "Content-Type": "application/json",
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  };
+  if (token) {
+    headers[TOKEN_HEADER] = token;
+  }
+
   const response = await fetch(`${SUPABASE_URL}/functions/v1/journal`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-    },
-    body: JSON.stringify({ action, passphrase, ...data }),
+    headers,
+    body: JSON.stringify({ action, ...data }),
   });
 
   let result;
@@ -155,48 +210,90 @@ if (!configured) {
     "error",
   );
 } else {
-  let activePassphrase = null;
-  let activeRole = null;
+  hideRolePicker();
+
+  let session = null;
   let stateVersion = 0;
 
-  async function loadEntries(authorRole, passphrase) {
-    const result = await journalRequest("list", passphrase, { authorRole });
-    return result.entries;
+  function sessionIsCurrent(version) {
+    return version === stateVersion && session !== null;
   }
 
-  function updateRoleCopy(authorRole) {
-    const partnerName = nameForRole(otherRole(authorRole));
-    pageTitleName.textContent = nameForRole(authorRole);
+  function updateRoleCopy() {
+    pageTitleName.textContent = session.name;
     journalTitle.textContent = "How was your day?";
-    visibleEntriesEyebrow.textContent = `Notes from ${partnerName}`;
-    visibleEntriesTitle.textContent = `${partnerName}’s days`;
+    visibleEntriesEyebrow.textContent = `Notes from ${session.partnerName}`;
+    visibleEntriesTitle.textContent = `${session.partnerName}’s days`;
   }
 
-  async function openJournal(passphrase, authorRole) {
+  async function loadEntries(token) {
+    const result = await journalRequest("list", {}, token);
+    return Array.isArray(result.entries) ? result.entries : [];
+  }
+
+  function showJournal(entries) {
+    updateRoleCopy();
+    entryDate.value = localDateString();
+    renderEntries(
+      visibleEntries,
+      entries,
+      `${session.partnerName} hasn't added any notes yet.`,
+    );
+    journal.hidden = false;
+    authPanel.hidden = true;
+    authForm.reset();
+    showMessage(entryStatus, "");
+  }
+
+  function lockJournal(message = "The journal is locked.") {
+    stateVersion += 1;
+    session = null;
+    clearStoredSession();
+    journal.hidden = true;
+    authPanel.hidden = false;
+    authForm.reset();
+    pageTitleName.textContent = "there";
+    showMessage(authStatus, message);
+  }
+
+  async function openJournal(passphrase) {
     const version = ++stateVersion;
     const submitButton = authForm.querySelector('button[type="submit"]');
     submitButton.disabled = true;
     showMessage(authStatus, "Checking the password...");
 
     try {
-      const partnerName = nameForRole(otherRole(authorRole));
-      const entries = await loadEntries(otherRole(authorRole), passphrase);
+      const login = await journalRequest("login", { passphrase });
       if (version !== stateVersion) {
         return;
       }
+      if (
+        typeof login.token !== "string" ||
+        typeof login.role !== "string" ||
+        typeof login.name !== "string" ||
+        typeof login.partnerName !== "string"
+      ) {
+        throw new Error("The journal service sent an unexpected answer.");
+      }
 
-      activePassphrase = passphrase;
-      activeRole = authorRole;
-      updateRoleCopy(authorRole);
-      entryDate.value = localDateString();
-      renderEntries(visibleEntries, entries, `${partnerName} hasn't added any notes yet.`);
-      journal.hidden = false;
-      authPanel.hidden = true;
-      authForm.reset();
-      showMessage(entryStatus, "");
+      session = {
+        token: login.token,
+        role: login.role,
+        name: login.name,
+        partnerName: login.partnerName,
+        expiresAt: typeof login.expiresAt === "number" ? login.expiresAt : null,
+      };
+
+      const entries = await loadEntries(session.token);
+      if (version !== stateVersion || !session) {
+        return;
+      }
+      storeSession(session);
+      showJournal(entries);
     } catch (error) {
       if (version === stateVersion) {
-        activePassphrase = null;
+        session = null;
+        clearStoredSession();
         journal.hidden = true;
         authPanel.hidden = false;
         showMessage(authStatus, `Couldn't open the journal: ${error.message}`, "error");
@@ -208,39 +305,62 @@ if (!configured) {
     }
   }
 
-  function lockJournal(message = "The journal is locked.") {
-    stateVersion += 1;
-    activePassphrase = null;
-    activeRole = null;
-    journal.hidden = true;
-    authPanel.hidden = false;
-    authForm.reset();
-    pageTitleName.textContent = "Geia";
-    showMessage(authStatus, message);
-  }
-
   async function refreshVisibleEntries(version = stateVersion) {
-    const passphrase = activePassphrase;
-    const authorRole = activeRole;
-    if (!passphrase || !authorRole) {
+    if (!session) {
       return;
     }
+    const token = session.token;
 
     try {
-      const partnerName = nameForRole(otherRole(authorRole));
-      const entries = await loadEntries(otherRole(authorRole), passphrase);
-      if (version !== stateVersion || activePassphrase !== passphrase) {
+      const entries = await loadEntries(token);
+      if (!sessionIsCurrent(version) || session.token !== token) {
         return;
       }
-      renderEntries(visibleEntries, entries, `${partnerName} hasn't added any notes yet.`);
+      renderEntries(
+        visibleEntries,
+        entries,
+        `${session.partnerName} hasn't added any notes yet.`,
+      );
     } catch (error) {
-      if (version === stateVersion && activePassphrase === passphrase) {
-        if (error.status === 401 || error.status === 429) {
-          lockJournal(error.message);
-        } else {
-          showMessage(entryStatus, `Couldn't load your notes: ${error.message}`, "error");
-        }
+      if (!sessionIsCurrent(version) || session.token !== token) {
+        return;
       }
+      if (error.status === 401 || error.status === 429) {
+        lockJournal(error.message);
+      } else {
+        showMessage(entryStatus, `Couldn't load your notes: ${error.message}`, "error");
+      }
+    }
+  }
+
+  async function resumeStoredSession() {
+    const stored = readStoredSession();
+    if (!stored) {
+      return false;
+    }
+
+    const version = ++stateVersion;
+    session = stored;
+    try {
+      const entries = await loadEntries(stored.token);
+      if (!sessionIsCurrent(version)) {
+        return true;
+      }
+      showJournal(entries);
+      return true;
+    } catch (error) {
+      if (sessionIsCurrent(version)) {
+        session = null;
+        clearStoredSession();
+        showMessage(
+          authStatus,
+          error.status === 401 || error.status === 429
+            ? error.message
+            : "Enter the password to open the journal.",
+          error.status === 401 || error.status === 429 ? "error" : "",
+        );
+      }
+      return false;
     }
   }
 
@@ -250,26 +370,16 @@ if (!configured) {
   authForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const passphrase = new FormData(authForm).get("passphrase");
-    const authorRole = authorRoleSelect.value;
-    if (
-      typeof passphrase === "string" &&
-      passphrase.length > 0 &&
-      (authorRole === "owner" || authorRole === "geia")
-    ) {
-      await openJournal(passphrase, authorRole);
+    if (typeof passphrase === "string" && passphrase.length > 0) {
+      await openJournal(passphrase);
     }
-  });
-
-  authorRoleSelect.addEventListener("change", () => {
-    pageTitleName.textContent = nameForRole(authorRoleSelect.value);
   });
 
   journalSignOut.addEventListener("click", () => lockJournal());
 
   entryForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const passphrase = activePassphrase;
-    if (!passphrase) {
+    if (!session) {
       showMessage(entryStatus, "Unlock the journal before saving a note.", "error");
       return;
     }
@@ -280,23 +390,24 @@ if (!configured) {
       return;
     }
 
+    const token = session.token;
     saveEntryButton.disabled = true;
     showMessage(entryStatus, "Saving your note...");
     const version = stateVersion;
     try {
-      await journalRequest("save", passphrase, {
-        authorRole: activeRole,
-        entryDate: entryDate.value,
-        body,
-      });
-      if (version !== stateVersion || activePassphrase !== passphrase) {
+      await journalRequest(
+        "save",
+        { entryDate: entryDate.value, body },
+        token,
+      );
+      if (!sessionIsCurrent(version) || session.token !== token) {
         return;
       }
       entryBody.value = "";
-      showMessage(entryStatus, `Your note is saved for ${nameForRole(otherRole(activeRole))}.`);
+      showMessage(entryStatus, `Your note is saved for ${session.partnerName}.`);
       await refreshVisibleEntries(version);
     } catch (error) {
-      if (version === stateVersion && activePassphrase === passphrase) {
+      if (sessionIsCurrent(version) && session.token === token) {
         if (error.status === 401 || error.status === 429) {
           lockJournal(error.message);
         } else {
@@ -307,4 +418,6 @@ if (!configured) {
       saveEntryButton.disabled = false;
     }
   });
+
+  resumeStoredSession();
 }
